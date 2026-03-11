@@ -70,6 +70,21 @@
   show heading: set text(fill: border_color)
   show heading: smallcaps.with(all: true)
 
+  // Default table settings
+  show table: set align(center)
+  show table.cell.where(y: 0): strong
+  set table(
+    inset: 10pt,
+    fill: (x, y) => {
+      if y == 0 {
+        border_color
+      } else {
+        white
+      }
+    },
+    align: horizon,
+  )
+
   content
 }
 

@@ -54,7 +54,7 @@
   )
   set text(
     font: "aptos",
-    size: 16pt,
+    size: 12pt,
   )
   set par(
     justify: true,

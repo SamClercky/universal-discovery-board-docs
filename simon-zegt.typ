@@ -8,7 +8,7 @@ Hierin is het de bedoeling dat je een sequentie eerst hoort en dan correct nadoe
 Als je een sequentie juist hebt, ga je door naar de volgende ronde waar de vorige sequestie nu met een element langer wordt.
 Het spel stopt en herstart als je een fout maakt.
 
-Om het spel iets leuker te maken, is er iedere keer als je iets juist doet een goed muziekje.
+Om het spel iets leuker te maken, is er iedere keer als je iets juist doet een goed deundje.
 Als je een fout maakt en het spel zich dus herstart, dan is er een slecht deuntje.
 
 = Benodigdheden
@@ -61,7 +61,7 @@ Pin connecties:
 
 == Een Knop Uitlezen
 
-We gaan eerst simpel beginnen door een knop uit te lezen en daarmee een de buzzer aan te sturen en een ledje te laten branden.
+We gaan eerst simpel beginnen door een knop uit te lezen.
 
 Vooraleer je iets kunt doen, moet je eerst de pins definieren die je gaat gebruiken.
 Je doet dit als volgt:
@@ -108,7 +108,7 @@ Als de frequentie (aantal keer per seconde) van ons aan/uit signaal in een hoorb
 Spijtig genoeg is het heel erg moeilijk om direct in code een snel genoeg signaal te genereren.
 Daarom moeten we gebruik maken van de PWM module op de Raspberry Pico.
 
-Deze module is kan een pin heel snel aan of uit doen gaan.
+Deze module kan een pin heel snel aan of uit doen gaan.
 Er zijn hier twee belangrijke instellingen die we moeten zetten.
 De eerste is de `duty cycle`.
 Dit is een waarde tussen 0 en 65536 en geeft weer hoe lang de PWM in een aan staat moet zijn.
@@ -143,7 +143,7 @@ from utime import sleep
 from random import randrange
 ```
 
-We willen nu dat als je een knop indrukt, er een ledje gaat branden er we de buzzer op een gegeven frequentie horen.
+We willen nu dat als je een knop indrukt, er een ledje gaat branden en we de buzzer op een gegeven frequentie horen.
 We doen dit met de volgende code:
 ```python
 btn = Pin(15, Pin.IN)
@@ -153,7 +153,7 @@ freq = 659 # MI
 last_button_state = 1
 ```
 
-De laatste variabele houdt bij wat de laast uitgelezen staat van de knop was.
+De laatste variabele houdt bij wat de laatst uitgelezen staat van de knop was.
 Dit is belangrijk om te weten of er een verandering is.
 
 We gaan ook twee hulpfuncties maken die ons gaan helpen gemakkelijker de buzzer aan en uit te zetten.
@@ -291,7 +291,7 @@ Om een spel leuker te maken, heb je vaak auditieve feedback.
 In ons geval willen we een goed geluidje iedere keer dat de speler iets goeds heeft gedaan en een slecht geluidje iedere keer als de speler een fout maakt.
 
 Hiervoor gaan we de ```python sleep()``` functie gebruiken.
-Deze neemt een tijd in seconden waar dat er dat aantal seconden wordt gewacht.
+Deze neemt een tijd in seconden waar er wordt geslapen.
 Terwijl we in de ```python sleep()``` functie zitten, kunnen we tijdelijk niets doen.
 
 Om gemakkelijk een noot te spelen, gebruiken we volgende hulpfunctie:
@@ -377,7 +377,7 @@ def handle_btn(btn):
     return False
 ```
 
-Als onze ```python handle_btn()``` functie `True` teruggeeft, dan weten we dan de knop net is losgelaten.
+Als onze ```python handle_btn()``` functie `True` teruggeeft, dan weten we dat de knop net is losgelaten.
 
 We gaan nu een aantal variabelen toevoegen om bij te houden wat de huidige sequentie is en in welke staat het spel zich bevind.
 We moeten ook bijhouden welke knoppen de speler al heeft ingedrukt om te kunnen weten of de nieuwe ingedrukt knop wel juist is.

@@ -18,10 +18,10 @@ Als je een fout maakt en het spel zich dus herstart, dan is er een slecht deuntj
 - Arduino IDE
 - Een Raspberry Pico 1 of 2 (geen W nodig)
 
-*Python voorkennis:*
+*C++ voorkennis:*
 - `for`/`while`
 - `if`/`else if`/`else`
-- Lijsten en structs
+- Arrays en structs
 - Functies
 
 = Bedrading
@@ -79,6 +79,8 @@ VCC en GND connecties:
 We gaan eerst simpel beginnen door een knop uit te lezen.
 
 Vooraleer je iets kunt doen, moet je eerst de pins definieren die je gaat gebruiken.
+Gezien we de knoppen als inputs gaan gebruiken, moeten we ze eerst configureren als `INPUT`.
+In ons geval betekent een HIGH (`1`) dat de knop niet is ingedrukt.
 Je doet dit als volgt:
 ```cpp
 constexpr int knop{15};
@@ -134,12 +136,10 @@ Spijtig genoeg is het heel erg moeilijk om direct in code een snel genoeg signaa
 Daarom moeten we gebruik maken van de PWM module op de Raspberry Pico.
 
 Deze module kan een pin heel snel aan of uit doen gaan.
-Er zijn hier twee belangrijke instellingen die we moeten zetten.
-De eerste is de `duty cycle`.
-Dit is een waarde tussen 0 en 65536 en geeft weer hoe lang de PWM in een aan staat moet zijn.
-De tweede instelling is de frequentie.
-Deze gaat bepalen welke noot we gaan horen.
+De frequentie van dit aan/uit signaal bepaalt welke noot we gaan horen.
 
+Gelukkig doet de Arduino functie `tone()` al het werk voor ons:
+zij stelt de PWM module in op de frequentie die we meegeven en stuurt het signaal uit op de pin.
 Dus om een buzzer aan te sturen, kunnen we de volgende code gebruiken:
 ```cpp
 constexpr int buzzer{21};
@@ -152,6 +152,7 @@ void loop() {
   tone(buzzer, 440); // Zet de frequentie op 440Hz (LA)
   delay(500); // Speel toon voor een halve seconde
   noTone(buzzer);
+  delay(500); // Stilte voor een halve seconde
 }
 ```
 
@@ -162,65 +163,65 @@ We beginnen eerst met de logica om een knop uit te lezen en zowel auditieve als 
 
 == Knop Uitlezen en Feedback
 
-Als eerste gaan we een aantal structuren moeten importeren.
-Dus zet bovenaan je bestand de volgende lijnen (als je deze nog niet had geplaatst).
-
-```python
-from machine import Pin, PWM
-from utime import sleep
-from random import randrange
-```
+In een Arduino sketch moeten we zelf niets importeren: alle functies zoals `digitalRead()`, `tone()` en `delay()` zijn standaard beschikbaar.
 
 We willen nu dat als je een knop indrukt, er een ledje gaat branden en we de buzzer op een gegeven frequentie horen.
 We doen dit met de volgende code:
-```python
-btn = Pin(15, Pin.IN)
-led = Pin(16, Pin.OUT)
-freq = 659 # MI
-# 1 is niet ingedrukt, en 0 is ingedrukt
-last_button_state = 1
+```cpp
+constexpr int btnPin{15};
+constexpr int ledPin{16};
+constexpr int freq{659}; // MI
+// HIGH is niet ingedrukt, en LOW is ingedrukt
+int lastBtnState = HIGH;
+
+void setup() {
+  pinMode(btnPin, INPUT);
+  pinMode(ledPin, OUTPUT);
+}
 ```
 
 De laatste variabele houdt bij wat de laatst uitgelezen staat van de knop was.
 Dit is belangrijk om te weten of er een verandering is.
 
 We gaan ook twee hulpfuncties maken die ons gaan helpen gemakkelijker de buzzer aan en uit te zetten.
-```python
-buzz = PWM(Pin(21))
+```cpp
+constexpr int buzzerPin{21};
 
-def buzzer_start(frequency):
-    """Zet de buzzer aan"""
-    global buzz
-    buzz.duty_u16(int(65536 * 0.2))
-    buzz.freq(frequency)
+void buzzerStart(int frequency) {
+  // Zet de buzzer aan
+  tone(buzzerPin, frequency);
+}
 
-def buzzer_end():
-    """Zet de buzzer uit"""
-    global buzz
-    buzz.duty_u16(int(65536 * 0))
+void buzzerEnd() {
+  // Zet de buzzer uit
+  noTone(buzzerPin);
+}
 ```
 
 Nu zijn we klaar om als er op een knop wordt gedrukt, de buzzer en een ledje aan te laten gaan.
 
-```python
-while True:
-    curr_value = btn.value()
+```cpp
+void loop() {
+  int currValue = digitalRead(btnPin);
 
-    # Ga na of de waarde is veranderd
-    if last_button_state != curr_value:
-        # Waarde is veranderd
-        if curr_value == 0:
-            # Knop is ingedrukt
-            # Start de buzzer
-            buzzer_start(freq)
-            led.value(1)
-        else:
-            # Knop is losgelaten
-            # Stop de buzzer
-            buzzer_end()
-            led.value(0)
-        # Sla de huidige waarde van de knop op voor later
-        last_btn_state = curr_value
+  // Ga na of de waarde is veranderd
+  if (lastBtnState != currValue) {
+    // Waarde is veranderd
+    if (currValue == LOW) {
+      // Knop is ingedrukt
+      // Start de buzzer
+      buzzerStart(freq);
+      digitalWrite(ledPin, HIGH);
+    } else {
+      // Knop is losgelaten
+      // Stop de buzzer
+      buzzerEnd();
+      digitalWrite(ledPin, LOW);
+    }
+    // Sla de huidige waarde van de knop op voor later
+    lastBtnState = currValue;
+  }
+}
 ```
 
 Als je nu op de knop die met pin 15 is aangekoppeld drukt, gaat de buzzer geluid maken en gaat de led aan.
@@ -229,407 +230,552 @@ Als je de knop loslaat, stopt de buzzer en gaat de led uit.
 == Meerdere Knoppen Tegelijk
 
 Om nu meerdere knoppen aan te sturen, kunnen we gewoon meer variabelen aanmaken, maar dit wordt snel moeilijk.
-Daarom gaan we alle informatie in een lijst met dictionaries steken.
+Daarom gaan we alle informatie in een array met structs steken.
 Voor onze drie knoppen zou dit als volgt uitkomen.
-```python
-btns = [
-    {
-        "btn": Pin(15, Pin.IN),
-        "led": Pin(16, Pin.OUT),
-        "freq": 659,
-        "last_btn_state": 1,
-    },
-    {
-        "btn": Pin(14, Pin.IN),
-        "led": Pin(17, Pin.OUT),
-        "freq": 698,
-        "last_btn_state": 1,
-    },
-    {
-        "btn": Pin(13, Pin.IN),
-        "led": Pin(18, Pin.OUT),
-        "freq": 784,
-        "last_btn_state": 1,
-    },
-]
+```cpp
+constexpr int NUM_BTNS{3};
+
+struct Button {
+  int btnPin;
+  int ledPin;
+  int freq;
+  int lastBtnState; // 1 = niet ingedrukt, 0 = ingedrukt
+};
+
+Button btns[NUM_BTNS] = {
+  {15, 16, 659, 1},  // MI
+  {14, 17, 698, 1},  // FA
+  {13, 18, 784, 1},  // SOL
+};
 ```
 
-Hier hebben we een lijst (alles tussen ```python [...]```) van drie knoppen.
-Elk element heeft een dictionary met vier elementen.
-Wil je de knop pin van de eerste knop, dan kun je die bereiken via ```python btns[0]["btn"]```.
+Hier hebben we een array van drie knoppen.
+Elk element is een struct met vier velden.
+Wil je de knop pin van de eerste knop, dan kun je die bereiken via ```cpp btns[0].btnPin```.
 
 Onze code is nu als volgt:
-```python
-while True:
-    btn = btns[0] # Pak de eerste knop
-    prev_value = btn["last_btn_state"]
-    curr_value = btn["btn"].value()
+```cpp
+void loop() {
+  Button &btn = btns[0]; // Pak de eerste knop
+  int prevValue = btn.lastBtnState;
+  int currValue = digitalRead(btn.btnPin);
 
-    # Ga na of de waarde is veranderd
-    if prev_value != curr_value:
-        # Waarde is veranderd
-        if curr_value == 0:
-            # Knop is ingedrukt
-            # Start de buzzer
-            buzzer_start(btn["freq"])
-            btn["led"].value(1)
-        else:
-            # Knop is losgelaten
-            # Stop de buzzer
-            buzzer_end()
-            btn["led"].value(0)
-        # Sla de huidige waarde van de knop op voor later
-        btn["last_btn_state"] = curr_value
+  // Ga na of de waarde is veranderd
+  if (prevValue != currValue) {
+    // Waarde is veranderd
+    if (currValue == LOW) {
+      // Knop is ingedrukt
+      // Start de buzzer
+      buzzerStart(btn.freq);
+      digitalWrite(btn.ledPin, HIGH);
+    } else {
+      // Knop is losgelaten
+      // Stop de buzzer
+      buzzerEnd();
+      digitalWrite(btn.ledPin, LOW);
+    }
+    // Sla de huidige waarde van de knop op voor later
+    btn.lastBtnState = currValue;
+  }
+}
 ```
 
-Om onze code wat overzichtelijker te maken en ook de andere knoppen tegelijk aan te sturen, gaan we de code in de `while`-lus in een functie steken die de huidige knop als parameter meekrijgt.
+Het `&`-teken zorgt ervoor dat `btn` een verwijzing is naar het element in de array.
+Zo slaan we de nieuwe waarde van `lastBtnState` op in de array zelf, en niet in een kopie.
+
+Om onze code wat overzichtelijker te maken en ook de andere knoppen tegelijk aan te sturen, gaan we de code in de `loop`-lus in een functie steken die de huidige knop als parameter meekrijgt.
 
 Onze code ziet er dan als volgt uit:
-```python
-def handle_btn(btn):
-    """Lees een knop uit en zet conditioneel de led en buzzer aan"""
-    prev_value = btn["last_btn_state"]
-    curr_value = btn["btn"].value()
+```cpp
+void handleBtn(Button &btn) {
+  // Lees een knop uit en zet conditioneel de led en buzzer aan
+  int prevValue = btn.lastBtnState;
+  int currValue = digitalRead(btn.btnPin);
 
-    # Ga na of de waarde is veranderd
-    if prev_value != curr_value:
-        # Waarde is veranderd
-        if curr_value == 0:
-            # Knop is ingedrukt
-            # Start de buzzer
-            buzzer_start(btn["freq"])
-            btn["led"].value(1)
-        else:
-            # Knop is losgelaten
-            # Stop de buzzer
-            buzzer_end()
-            btn["led"].value(0)
-        # Sla de huidige waarde van de knop op voor later
-        btn["last_btn_state"] = curr_value
+  // Ga na of de waarde is veranderd
+  if (prevValue != currValue) {
+    // Waarde is veranderd
+    if (currValue == LOW) {
+      // Knop is ingedrukt
+      // Start de buzzer
+      buzzerStart(btn.freq);
+      digitalWrite(btn.ledPin, HIGH);
+    } else {
+      // Knop is losgelaten
+      // Stop de buzzer
+      buzzerEnd();
+      digitalWrite(btn.ledPin, LOW);
+    }
+    // Sla de huidige waarde van de knop op voor later
+    btn.lastBtnState = currValue;
+  }
+}
 
-while True:
-    # Ga over alle knoppen
-    for btn in btns:
-        handle_btn(btn)
+void loop() {
+  // Ga over alle knoppen
+  for (Button &btn : btns) {
+    handleBtn(btn);
+  }
+}
 ```
 
 == Muziek Spelen
 
-Om een spel leuker te maken, heb je vaak auditieve feedback.
+Om het spel leuker te maken, gaan we nu auditieve feedback toevoegen.
 In ons geval willen we een goed geluidje iedere keer dat de speler iets goeds heeft gedaan en een slecht geluidje iedere keer als de speler een fout maakt.
 
-Hiervoor gaan we de ```python sleep()``` functie gebruiken.
-Deze neemt een tijd in seconden waar er wordt geslapen.
-Terwijl we in de ```python sleep()``` functie zitten, kunnen we tijdelijk niets doen.
+Hiervoor gaan we de ```cpp delay()``` functie gebruiken.
+Deze neemt een tijd in milliseconden waar er wordt gewacht.
 
-Om gemakkelijk een noot te spelen, gebruiken we volgende hulpfunctie:
-```python
-def play_tune(freq, led, on_time, off_time):
-    buzzer_start(freq)
-    led.value(1)
-    sleep(on_time)
-    buzzer_end()
-    led.value(0)
-    sleep(off_time)
+Om gemakkelijk een noot in te spelen, gebruiken we de volgende hulpfunctie:
+```cpp
+void playTune(int freq, int led, int onTime, int offTime) {
+  // Led en buzzer aan
+  digitalWrite(led, HIGH);
+  buzzerStart(freq);
+  delay(onTime);
+
+  // Led en buzzer uit
+  digitalWrite(led, LOW);
+  buzzerEnd();
+  delay(offTime);
+}
 ```
 
-Hier zetten we een frequentie en een led die voor `on_time` seconden aan moet en nadien `off_time` seconden uit moet.
+Hier zetten we een frequentie en een led die voor `onTime` milliseconden aan moet en nadien `offTime` milliseconden uit moet.
 
-Ik geef hier alvast een twee functies die een goed en slecht deundje spelen.
+Ik geef hier alvast twee functies die een goed en slecht deundje spelen.
 Als je zelf nog inspiratie hebt, dan kan je altijd zelf nog iets verzinnen!
 
-```python
-def play_happy():
-    for _ in range(3):
-        play_tune(btns[0]["freq"], btns[0]["led"], 0.2, 0.01)
-        play_tune(btns[1]["freq"], btns[1]["led"], 0.1, 0.01)
-        play_tune(btns[2]["freq"], btns[2]["led"], 0.1, 0.1)
+```cpp
+void playHappy() {
+  for (int i = 0; i < 3; i++) {
+    playTune(btns[0].freq, btns[0].ledPin, 200, 10);
+    playTune(btns[1].freq, btns[1].ledPin, 100, 10);
+    playTune(btns[2].freq, btns[2].ledPin, 100, 100);
+  }
 
-    for _ in range(3):
-        play_tune(btns[2]["freq"], btns[2]["led"], 0.3, 0.01)
+  for (int i = 0; i < 3; i++) {
+    playTune(btns[2].freq, btns[2].ledPin, 300, 10);
+  }
+}
 
 
-def play_sad():
-    play_tune(btns[2]["freq"], btns[2]["led"], 0.2, 0.1)
-    play_tune(btns[1]["freq"], btns[1]["led"], 0.3, 0.1)
-    play_tune(btns[2]["freq"], btns[2]["led"], 0.2, 0.1)
-    play_tune(btns[0]["freq"], btns[0]["led"], 0.4, 0.1)
+void playSad() {
+  playTune(btns[2].freq, btns[2].ledPin, 200, 100);
+  playTune(btns[1].freq, btns[1].ledPin, 300, 100);
+  playTune(btns[2].freq, btns[2].ledPin, 200, 100);
+  playTune(btns[0].freq, btns[0].ledPin, 400, 100);
 
-    play_tune(500, btns[0]["led"], 0.4, 0.1)
+  playTune(500, btns[0].ledPin, 400, 100);
+}
+```
+
+Als bonus kunnen we ook een winnaars-deuntje toevoegen dat speelt wanneer de speler de volledige sequentie (zie verder) juist heeft nagespeeld:
+```cpp
+void playWin() {
+  // Triomfantelijke opgaande reeks
+  playTune(btns[0].freq, btns[0].ledPin, 150, 50);
+  playTune(btns[1].freq, btns[1].ledPin, 150, 50);
+  playTune(btns[2].freq, btns[2].ledPin, 150, 50);
+  playTune(880, btns[0].ledPin, 300, 50);   // LA (hoger octaaf)
+  playTune(1047, btns[1].ledPin, 300, 50);  // DO (hoger octaaf)
+  playTune(1319, btns[2].ledPin, 500, 100); // MI (hoger octaaf)
+}
 ```
 
 In het spelletje Simon zegt, hoor je ook eerst de sequentie die je moet nadoen.
 We maken hiervoor ook opnieuw een nieuwe functie:
-```python
-def play_sequence(sequence):
-    for el in sequence:
-        freq = btns[el]["freq"]
-        led = btns[el]["led"]
-        play_tune(freq, led, 0.5, 0.1)
+```cpp
+void playSequence(const int *seq, int len) {
+  for (int i = 0; i < len; i++) {
+    playTune(btns[seq[i]].freq, btns[seq[i]].ledPin, 500, 100);
+  }
+}
 ```
-De sequentie zijn dan de indices van de knoppen.
+De sequentie (lijst) bevat dan de indices van de knoppen.
 
 == En Nu Alles Samen
 
-Eerst en vooral gaan we onze ```python handle_btn()``` functie moeten aanpassen om mee te geven wanneer een gebruiker de knop los laat.
+Eerst gaan we onze ```cpp handleBtn()``` functie moeten aanpassen om mee te geven wanneer een gebruiker de knop los laat.
 
 Onze functie wordt nu:
-```python
-def handle_btn(btn):
-    """Lees een knop uit en zet conditioneel de led en buzzer aan"""
-    prev_value = btn["last_btn_state"]
-    curr_value = btn["btn"].value()
+```cpp
+bool handleBtn(Button &btn) {
+  // Lees een knop uit en zet conditioneel de led en buzzer aan
+  int prevValue = btn.lastBtnState;
+  int currValue = digitalRead(btn.btnPin);
 
-    # Ga na of de waarde is veranderd
-    if prev_value != curr_value:
-        # Waarde is veranderd
-        if curr_value == 0:
-            # Knop is ingedrukt
-            # Start de buzzer
-            buzzer_start(btn["freq"])
-            btn["led"].value(1)
-        else:
-            # Knop is losgelaten
-            # Stop de buzzer
-            buzzer_end()
-            btn["led"].value(0)
-        # Sla de huidige waarde van de knop op voor later
-        btn["last_btn_state"] = curr_value
+  // Ga na of de waarde is veranderd
+  if (prevValue != currValue) {
+    // Waarde is veranderd
+    if (currValue == LOW) {
+      // Knop is ingedrukt
+      // Start de buzzer
+      buzzerStart(btn.freq);
+      digitalWrite(btn.ledPin, HIGH);
+    } else {
+      // Knop is losgelaten
+      // Stop de buzzer
+      buzzerEnd();
+      digitalWrite(btn.ledPin, LOW);
+    }
+    // Sla de huidige waarde van de knop op voor later
+    btn.lastBtnState = currValue;
 
-        # NIEUW
-        # We zien een verandering en de huidige
-        # staat is dat de knop NIET is ingedrukt
-        if curr_value == 1:
-            return True
-    # We hebben niets speciaals gedetecteerd
-    return False
+    // NIEUW
+    // We zien een verandering en de huidige
+    // staat is dat de knop NIET is ingedrukt
+    if (currValue == HIGH) {
+      return true;
+    }
+  }
+  // We hebben niets speciaals gedetecteerd
+  return false;
+}
 ```
 
-Als onze ```python handle_btn()``` functie `True` teruggeeft, dan weten we dat de knop net is losgelaten.
+Als onze ```cpp handleBtn()``` functie `true` teruggeeft, dan weten we dat de knop net is losgelaten.
 
 We gaan nu een aantal variabelen toevoegen om bij te houden wat de huidige sequentie is en in welke staat het spel zich bevind.
 We moeten ook bijhouden welke knoppen de speler al heeft ingedrukt om te kunnen weten of de nieuwe ingedrukt knop wel juist is.
+Omdat een array een vaste grootte heeft, werken we met een aparte teller die bijhoudt hoeveel elementen de sequentie al bevat.
 
 We hebben drie verschillende staten voor het spel:
-- `fail`: De speler heeft een fout gemaakt. We resetten het spel en beginnen opnieuw
-- `play_sound`: Tot nu toe nog geen fouten. We spelen een goed deundje, kiezen een nieuw element voor de sequentie en spelen deze af
-- `user_playing`: We wachten op interactie van de speler. Als er een knop wordt losgelaten, kijken we of deze knop de volgende in de sequentie is. Zo ja, gaan we door, zo nee dan gaan we naar de `fail` staat. Als de volledige sequentie correct is, gaan we naar de `play_sound` staat.
+- `Fail`: De speler heeft een fout gemaakt. We resetten het spel en beginnen opnieuw
+- `PlaySound`: Tot nu toe nog geen fouten. We spelen een goed deundje, kiezen een nieuw element voor de sequentie en spelen deze af
+- `UserPlaying`: We wachten op interactie van de speler. Als er een knop wordt losgelaten, kijken we of deze knop de volgende in de sequentie is. Zo ja, gaan we door, zo nee dan gaan we naar de `Fail` staat. Als de volledige sequentie correct is, gaan we naar de `PlaySound` staat.
 
 Hier is de code:
-```python
-sequence = [] # De sequentie die de speler moet volgen
-# De knoppen die de speler tot nu toe heeft ingedrukt
-user_played_sequence = []
-game_state = "play_sound" # De huidige staat van het spel
+```cpp
+constexpr int MAX_SEQUENCE{32};
 
-while True:
-    if game_state == "fail":
-        # De speler heeft net een fout gemaakt
-        play_sad() # We spelen een slecht deundje
+// De sequentie die de speler moet volgen
+int sequence[MAX_SEQUENCE];
+int sequenceLen = 0;
+// De knoppen die de speler tot nu toe heeft ingedrukt
+int userPlayedSequence[MAX_SEQUENCE];
+int userPlayedLen = 0;
 
-        # Herstart het spel
-        sequence = []
-        user_played_sequence = []
-        game_state = "play_sound"
+enum GameState { Fail, PlaySound, UserPlaying };
+GameState gameState = PlaySound; // De huidige staat van het spel
 
-    elif game_state == "play_sound":
-        # Hier spelen we de huidige sequentie af
-        # We wachten even om duidelijk een verschil 
-        # te maken met de vorige staat
-        sleep(0.5)
+void loop() {
+  switch (gameState) {
+    case Fail:
+      // De speler heeft net een fout gemaakt
+      playSad(); // We spelen een slecht deuntje
 
-        # We spelen ons goed deundje
-        play_happy()
+      // Herstart het spel
+      sequenceLen = 0;
+      userPlayedLen = 0;
+      gameState = PlaySound;
+      break;
 
-        # We wachten even om duidelijk een verschil 
-        # te maken met ons goed deundje
-        sleep(0.5)
+    case PlaySound: {
+      // Hier spelen we de huidige sequentie af
+      // We wachten even om duidelijk een verschil
+      // te maken met de vorige staat
+      delay(500);
 
-        # We kiezen willekeurig een nieuwe knop
-        # en voegen die toe aan de sequentie
-        next_item = randrange(len(btns))
-        sequence.append(next_item)
+      // We spelen ons goed deuntje
+      playHappy();
 
-        # We spelen de sequentie
-        play_sequence(sequence)
+      // We wachten even om duidelijk een verschil
+      // te maken met ons goed deuntje
+      delay(500);
 
-        # We wissen de speler sequentie en gaan
-        # over op de speler staat
-        user_played_sequence = []
-        game_state = "user_playing"
+      // We kiezen willekeurig een nieuwe knop
+      // en voegen die toe aan de sequentie
+      // (alleen als er nog plaats is in de array)
+      if (sequenceLen < MAX_SEQUENCE) {
+        sequence[sequenceLen] = random(NUM_BTNS);
+        sequenceLen++;
+      }
 
-    elif game_state == "user_playing":
-        # Nu is het aan de speler om de knoppen in te drukken
+      // We spelen de sequentie
+      playSequence(sequence, sequenceLen);
 
-        # Variabele om bij te houden welke knop is ingedrukt
-        played_btn = None 
-        for id, btn in enumerate(btns):
-            btn_pressed = handle_btn(btn)
-            if btn_pressed:
-                played_btn = id
+      // We wissen de speler sequentie en gaan
+      // over op de speler staat
+      userPlayedLen = 0;
+      gameState = UserPlaying;
+      break;
+    }
 
-        # Kijk of er een knop is ingedrukt
-        if played_btn != None:
-            # We hebben een knop ingedrukt
+    case UserPlaying: {
+      // Nu is het aan de speler om de knoppen in te drukken
 
-            # Nakijken of de knop correct was
-            if sequence[len(user_played_sequence)] == played_btn:
-                # Printen naar de console voor feedback
-                print("Correct!")
-                # En we slaan de juiste knop op
-                user_played_sequence.append(played_btn)
+      // Variabele om bij te houden welke knop is ingedrukt
+      int playedBtn = -1;
+      for (int id = 0; id < NUM_BTNS; id++) {
+        bool btnPressed = handleBtn(btns[id]);
+        if (btnPressed) {
+          playedBtn = id;
+        }
+      }
 
-                # Als we de volledige sequentie juist hebben
-                if len(sequence) == len(user_played_sequence):
-                    # Printen we naar de console voor feedback
-                    print("Well done - Complete Correct Run")
-                    # Gaan we over naar de beloning en een
-                    # moeilijkere sequentie
-                    game_state = "play_sound"
-            else:
-                # Oei, we hebben een fout gemaakt,
-                # herstart het spel
-                game_state = "fail"
+      // Kijk of er een knop is ingedrukt
+      if (playedBtn != -1) {
+        // We hebben een knop ingedrukt
 
+        // Nakijken of de knop correct was
+        if (sequence[userPlayedLen] == playedBtn) {
+          // Printen naar de console voor feedback
+          Serial.println("Correct!");
+          // En we slaan de juiste knop op
+          userPlayedSequence[userPlayedLen] = playedBtn;
+          userPlayedLen++;
+
+          // Als we de volledige sequentie juist hebben
+          if (sequenceLen == userPlayedLen) {
+            // Printen we naar de console voor feedback
+            Serial.println("Goed gedaan!");
+
+            // Volledige array gehaald? Dan is het spel gewonnen
+            if (sequenceLen == MAX_SEQUENCE) {
+              Serial.println("Je hebt gewonnen!");
+              playWin();
+
+              // Herstart het spel
+              sequenceLen = 0;
+              userPlayedLen = 0;
+            }
+
+            // Gaan we over naar de beloning en een
+            // moeilijkere sequentie
+            gameState = PlaySound;
+          }
+        } else {
+          // Oei, we hebben een fout gemaakt,
+          // herstart het spel
+          gameState = Fail;
+        }
+      }
+      break;
+    }
+  }
+}
 ```
+
+In plaats van een `if`/`else if`-keten gebruiken we hier een `switch` op de huidige staat van het spel; dat is de gebruikelijke manier in C++ om tussen vaste staten te kiezen.
 
 = Wat Hebben We Geleerd?
 
-- Werken met VSCode
+- Werken met de Arduino IDE
 - Aansturen van
   - Knoppen
-  - Leds 
+  - Leds
   - Buzzer
 
 = Finale Werkende Code
 
-```python
-from machine import Pin, PWM
-from utime import sleep
-from random import randrange
+```cpp
+constexpr int BUZZER{21};
+constexpr int NUM_BTNS{3};
+constexpr int MAX_SEQUENCE{32};
 
-btns = [
-    {
-        "btn": Pin(15, Pin.IN),
-        "led": Pin(16, Pin.OUT),
-        "freq": 659,
-        "last_btn_state": 1,
-    },
-    {
-        "btn": Pin(14, Pin.IN),
-        "led": Pin(17, Pin.OUT),
-        "freq": 698,
-        "last_btn_state": 1,
-    },
-    {
-        "btn": Pin(13, Pin.IN),
-        "led": Pin(18, Pin.OUT),
-        "freq": 784,
-        "last_btn_state": 1,
-    },
-]
+struct Button {
+  int btnPin;
+  int ledPin;
+  int freq;
+  int lastBtnState;  // 1 = niet ingedrukt, 0 = ingedrukt
+};
 
-buzz = PWM(Pin(21))
+Button btns[NUM_BTNS] = {
+  {15, 16, 659, 1},  // MI
+  {14, 17, 698, 1},  // FA
+  {13, 18, 784, 1},  // SOL
+};
 
-def buzzer_start(frequency):
-    global buzz
-    buzz.duty_u16(int(65536 * 0.2))
-    buzz.freq(frequency)
+enum GameState { Fail, PlaySound, UserPlaying };
+GameState gameState = PlaySound;
 
-def buzzer_end():
-    global buzz
-    buzz.duty_u16(int(65536 * 0))
+// De sequentie die de speler moet volgen
+int sequence[MAX_SEQUENCE];
+int sequenceLen = 0;
+// De knoppen die de speler tot nu toe heeft ingedrukt
+int userPlayedSequence[MAX_SEQUENCE];
+int userPlayedLen = 0;
 
-def handle_btn(btn):
-    prev_value = btn["last_btn_state"]
-    curr_value = btn["btn"].value()
+void setup() {
+  Serial.begin(9600);
 
-    # Ga na of de waarde is veranderd
-    if prev_value != curr_value:
-        # Waarde is veranderd
-        if curr_value == 0:
-            buzzer_start(btn["freq"])
-            btn["led"].value(1)
-        else:
-            buzzer_end()
-            btn["led"].value(0)
-        btn["last_btn_state"] = curr_value
+  for (int i = 0; i < NUM_BTNS; i++) {
+    pinMode(btns[i].btnPin, INPUT);  // 1 = niet ingedrukt, 0 = ingedrukt (pull-up zit op het board)
+    pinMode(btns[i].ledPin, OUTPUT);
+  }
+  pinMode(BUZZER, OUTPUT);
 
-        if curr_value == 1:
-            return True
-    return False
+  randomSeed(micros());
+}
 
-def play_tune(freq, led, on_time, off_time):
-    buzzer_start(freq)
-    led.value(1)
-    sleep(on_time)
-    buzzer_end()
-    led.value(0)
-    sleep(off_time)
+void buzzerStart(int frequency) {
+  tone(BUZZER, frequency);
+}
 
-def play_happy():
-    for _ in range(3):
-        play_tune(btns[0]["freq"], btns[0]["led"], 0.2, 0.01)
-        play_tune(btns[1]["freq"], btns[1]["led"], 0.1, 0.01)
-        play_tune(btns[2]["freq"], btns[2]["led"], 0.1, 0.1)
+void buzzerEnd() {
+  noTone(BUZZER);
+}
 
-    for _ in range(3):
-        play_tune(btns[2]["freq"], btns[2]["led"], 0.3, 0.01)
+// Lees een knop uit en zet conditioneel de led en buzzer aan.
+// Geeft true terug als de knop net is losgelaten.
+bool handleBtn(Button &btn) {
+  int prevValue = btn.lastBtnState;
+  int currValue = digitalRead(btn.btnPin);
 
-def play_sad():
-    play_tune(btns[2]["freq"], btns[2]["led"], 0.2, 0.1)
-    play_tune(btns[1]["freq"], btns[1]["led"], 0.3, 0.1)
-    play_tune(btns[2]["freq"], btns[2]["led"], 0.2, 0.1)
-    play_tune(btns[0]["freq"], btns[0]["led"], 0.4, 0.1)
+  // Ga na of de waarde is veranderd
+  if (prevValue != currValue) {
+    if (currValue == LOW) {
+      // Knop is ingedrukt
+      buzzerStart(btn.freq);
+      digitalWrite(btn.ledPin, HIGH);
+    } else {
+      // Knop is losgelaten
+      buzzerEnd();
+      digitalWrite(btn.ledPin, LOW);
+    }
+    btn.lastBtnState = currValue;
 
-    play_tune(500, btns[0]["led"], 0.4, 0.1)
+    // We zien een verandering en de huidige staat is
+    // dat de knop NIET is ingedrukt
+    if (currValue == HIGH) {
+      return true;
+    }
+  }
+  return false;
+}
 
-def play_sequence(sequence):
-    for el in sequence:
-        freq = btns[el]["freq"]
-        led = btns[el]["led"]
-        play_tune(freq, led, 0.5, 0.1)
+void playTune(int freq, int led, unsigned long onTimeMs, unsigned long offTimeMs) {
+  buzzerStart(freq);
+  digitalWrite(led, HIGH);
+  delay(onTimeMs);
+  buzzerEnd();
+  digitalWrite(led, LOW);
+  delay(offTimeMs);
+}
 
-sequence = []
-user_played_sequence = []
-game_state = "play_sound"
+void playHappy() {
+  for (int i = 0; i < 3; i++) {
+    playTune(btns[0].freq, btns[0].ledPin, 200, 10);
+    playTune(btns[1].freq, btns[1].ledPin, 100, 10);
+    playTune(btns[2].freq, btns[2].ledPin, 100, 100);
+  }
 
-while True:
-    if game_state == "fail":
-        play_sad()
+  for (int i = 0; i < 3; i++) {
+    playTune(btns[2].freq, btns[2].ledPin, 300, 10);
+  }
+}
 
-        sequence = []
-        user_played_sequence = []
-        game_state = "play_sound"
+void playSad() {
+  playTune(btns[2].freq, btns[2].ledPin, 200, 100);
+  playTune(btns[1].freq, btns[1].ledPin, 300, 100);
+  playTune(btns[2].freq, btns[2].ledPin, 200, 100);
+  playTune(btns[0].freq, btns[0].ledPin, 400, 100);
 
-    elif game_state == "play_sound":
-        sleep(0.5)
-        play_happy()
-        sleep(0.5)
+  playTune(500, btns[0].ledPin, 400, 100);
+}
 
-        next_item = randrange(len(btns))
-        sequence.append(next_item)
+void playWin() {
+  // Triomfantelijke opgaande reeks
+  playTune(btns[0].freq, btns[0].ledPin, 150, 50);
+  playTune(btns[1].freq, btns[1].ledPin, 150, 50);
+  playTune(btns[2].freq, btns[2].ledPin, 150, 50);
+  playTune(880, btns[0].ledPin, 300, 50);   // LA (hoger octaaf)
+  playTune(1047, btns[1].ledPin, 300, 50);  // DO (hoger octaaf)
+  playTune(1319, btns[2].ledPin, 500, 100); // MI (hoger octaaf)
+}
 
-        play_sequence(sequence)
+void playSequence(const int *seq, int len) {
+  for (int i = 0; i < len; i++) {
+    playTune(btns[seq[i]].freq, btns[seq[i]].ledPin, 500, 100);
+  }
+}
 
-        user_played_sequence = []
-        game_state = "user_playing"
+void loop() {
+  switch (gameState) {
+    case Fail:
+      // De speler heeft net een fout gemaakt
+      playSad();  // We spelen een slecht deuntje
 
-    elif game_state == "user_playing":
-        played_btn = None 
-        for id, btn in enumerate(btns):
-            btn_pressed = handle_btn(btn)
-            if btn_pressed:
-                played_btn = id
+      // Herstart het spel
+      sequenceLen = 0;
+      userPlayedLen = 0;
+      gameState = PlaySound;
+      break;
 
-        if played_btn != None:
-            if sequence[len(user_played_sequence)] == played_btn:
-                print("Correct!")
-                user_played_sequence.append(played_btn)
+    case PlaySound: {
+      // We wachten even om duidelijk een verschil te maken
+      // met de vorige staat
+      delay(500);
 
-                if len(sequence) == len(user_played_sequence):
-                    print("Well done - Complete Correct Run")
-                    game_state = "play_sound"
-            else:
-                game_state = "fail"
+      // We spelen ons goed deuntje
+      playHappy();
+
+      // We wachten even om duidelijk een verschil te maken
+      // met ons goed deuntje
+      delay(500);
+
+      // We kiezen willekeurig een nieuwe knop en voegen die toe
+      // (alleen als er nog plaats is in de array)
+      if (sequenceLen < MAX_SEQUENCE) {
+        sequence[sequenceLen] = random(NUM_BTNS);
+        sequenceLen++;
+      }
+
+      // We spelen de sequentie
+      playSequence(sequence, sequenceLen);
+
+      // We wissen de speler-sequentie en gaan over op de speler-staat
+      userPlayedLen = 0;
+      gameState = UserPlaying;
+      break;
+    }
+
+    case UserPlaying: {
+      // Nu is het aan de speler om de knoppen in te drukken
+
+      // Variabele om bij te houden welke knop is ingedrukt
+      int playedBtn = -1;
+      for (int id = 0; id < NUM_BTNS; id++) {
+        if (handleBtn(btns[id])) {
+          playedBtn = id;
+        }
+      }
+
+      // Kijk of er een knop is ingedrukt (net losgelaten)
+      if (playedBtn != -1) {
+        // Nakijken of de knop correct was
+        if (sequence[userPlayedLen] == playedBtn) {
+          // Printen naar de console voor feedback
+          Serial.println("Correct!");
+          // En we slaan de juiste knop op
+          userPlayedSequence[userPlayedLen] = playedBtn;
+          userPlayedLen++;
+
+          // Als we de volledige sequentie juist hebben
+          if (sequenceLen == userPlayedLen) {
+            Serial.println("Goed gedaan!");
+
+            // Volledige array gehaald? Dan is het spel gewonnen
+            if (sequenceLen == MAX_SEQUENCE) {
+              Serial.println("Je hebt gewonnen!");
+              playWin();
+
+              // Herstart het spel
+              sequenceLen = 0;
+              userPlayedLen = 0;
+            }
+
+            gameState = PlaySound;
+          }
+        } else {
+          // Oei, we hebben een fout gemaakt, herstart het spel
+          gameState = Fail;
+        }
+      }
+      break;
+    }
+  }
+}
 ```

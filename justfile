@@ -14,5 +14,10 @@ compile-bootcamp-261205:
 watch-bootcamp-261205:
   typst watch --root . udb-bootcamp-261205/slides.typ
 
+compile-leds-en-push-button:
+  typst compile --root . leds-en-push-button/tutorial.typ
+
+watch-leds-en-push-button:
+  typst watch --root . leds-en-push-button/tutorial.typ
 
 

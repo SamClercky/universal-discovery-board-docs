@@ -1,4 +1,4 @@
-#import "cdj_template.typ": cdj_template
+#import "../cdj_template.typ": cdj_template
 
 #set document(title: [Simon Zegt])
 #show: cdj_template.with()
@@ -36,7 +36,7 @@ Als je een fout maakt en het spel zich dus herstart, dan is er een slecht deuntj
 
 #figure(
   image(
-    "assets/rpi-pico-pinout.jpg",
+    "../assets/rpi-pico-pinout.jpg",
     width: 80%,
   ),
   caption: [Raspberry Pico Pinout]

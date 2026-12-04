@@ -1,14 +1,11 @@
-#import "@preview/minimal-presentation:0.7.0": *
-#import "@preview/fancy-units:0.1.1": num, unit, qty, add-macros
-#import "@preview/lilaq:0.5.0" as lq
-#import "@preview/cetz:0.5.2"
+//#import "@preview/minimal-presentation:0.7.0": *
+#import "./theme.typ": project, columns-content
 
 #show: project.with(
   title: "UDB Bootcamp",
   sub-title: "Eerste introductie tot het UDB",
   author: "Andreas (Vilvoorde), Cedric (Meise), Herman (Asse)",
   date: "05/12/2026",
-  index-title: "Contents",
   //logo: image("./fwo_kleur.png"),
   //logo-light: image("./fwo_kleur.png"),
   //cover: image("./assets/coderdojo_logo.png", fit: "contain"),
@@ -36,13 +33,13 @@
 // Hoe dat we hier zijn geraakt
 // Waar we naar toe willen
 
-= Features van het UDB
+= UDB Features
 
 == Features
 
 #figure(
   image("assets/overzicht-render.png"),
-  caption: [UDB v2 (pre-production)]
+  caption: [UDB v2 (preproductie)]
 )
 
 == Compatibele MCUs
@@ -76,7 +73,7 @@
 
   - Standaard `PULL_UP`
   - VCC en GND omdraaien: `PULL_DOWN`
-  - Geen PB1 en directe connectie aan VCC/GND: MCU `PULL_UP`/`PULL_DOWN`
+  - Geen `VccPB1`: MCU `PULL_UP`/`PULL_DOWN`
 ][
   #figure(
     image("assets/button-1.png"),
@@ -87,7 +84,7 @@
 == Verschillende LEDs
 
 #columns-content[
-  1. Simpele LEDs om mee te beginnen
+  1. Simpele LEDs (x8) om mee te beginnen
   2. Snel uitbreiden naar multi-color LEDs
     - 2x Dubbele LEDs
     - 2x RGB LEDs
@@ -149,3 +146,18 @@
     image("assets/overzicht-render.png")
   )
 ]
+
+= Oefeningen
+
+== Planning
+
+#table(
+  columns: (0.3fr, 1fr),
+  table.header(
+    [Start], [Oefening]
+  ),
+  [3u00], [Oefening 1: Spelen met LEDs],
+  [3u30], [Oefening 2: LEDjes & Schakelaars],
+  [4u00], [Oefening 3: Simon Zegt],
+  [4u45], [Q&A],
+)
